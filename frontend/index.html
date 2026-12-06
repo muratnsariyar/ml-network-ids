@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ML-Network-IDS | SOC Kontrol Paneli</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --orange: #f97316;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1360px; margin: 0 auto; }
+
+    /* Üst Başlık Çubuğu */
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .title h1 { font-size: 20px; color: #fff; }
+    .title p { font-size: 13px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; background: var(--panel); border: 1px solid var(--border); font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    button {
+      background: var(--accent); color: #031525; border: none; border-radius: 6px;
+      padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: #1f2937; color: var(--text); border: 1px solid #374151; }
+    button.danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid #7f1d1d; padding: 4px 9px; font-size: 12px; }
+    button.danger:disabled { opacity: 0.45; cursor: not-allowed; }
+    label.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+
+    /* 4 Özet Kartı */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .card .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .card .value { font-size: 28px; font-weight: 700; margin-top: 6px; color: #fff; }
+    .card.red .value { color: var(--red); }
+    .card.orange .value { color: var(--orange); }
+    .card.blue .value { color: var(--accent); }
+
+    /* 2 Sütunlu Orta Grid */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+      margin-bottom: 18px;
+    }
+    .panel h2 { font-size: 15px; margin-bottom: 12px; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Manuel Test Formu */
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field label { font-size: 11px; color: var(--muted); }
+    .field input {
+      background: #0b1120; border: 1px solid #374151; color: #fff;
+      padding: 6px 8px; border-radius: 5px; font-size: 13px;
+    }
+    .form-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .predict-result {
+      margin-top: 10px; padding: 10px; border-radius: 6px; font-size: 13px;
+      background: #0b1120; border: 1px solid var(--border); display: none;
+    }
+
+    /* Saldırı Dağılım Çubukları */
+    .bar-row { margin-bottom: 9px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+    .bar-bg { background: #1f2937; height: 8px; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); }
+
+    /* Tablolar */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; background: #0f172a; }
+    tr.attack-row { background: rgba(239, 68, 68, 0.06); }
+
+    .badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .sev-LOW { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .sev-MEDIUM { background: rgba(234, 179, 8, 0.18); color: #facc15; }
+    .sev-HIGH { background: rgba(249, 115, 22, 0.18); color: #fb923c; }
+    .sev-CRITICAL { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ÜST BAR -->
+    <header>
+      <div class="title">
+        <h1>ML-Network-IDS — SOC İzleme Paneli</h1>
+        <p>PostgreSQL + Random Forest + FastAPI Canlı Ağ Saldırı Tespit Sistemi</p>
+      </div>
+      <div class="actions">
+        <div class="status-pill"><span id="statusDot" class="dot"></span><span id="statusText">Bağlanıyor...</span></div>
+        <label class="toggle"><input type="checkbox" id="autoRefresh" checked /> Otomatik Yenile (3 sn)</label>
+        <button onclick="simulateTraffic(10)">+10 Trafik Simüle Et</button>
+        <button class="secondary" onclick="refreshAll()">Yenile</button>
+      </div>
+    </header>
+
+    <!-- 4 ÖZET KART -->
+    <section class="cards">
+      <div class="card blue"><div class="label">DB Toplam Akış</div><div class="value" id="statFlows">-</div></div>
+      <div class="card"><div class="label">Analiz Edilen Trafik</div><div class="value" id="statPreds">-</div></div>
+      <div class="card red"><div class="label">Tespit Edilen Saldırı</div><div class="value" id="statAttacks">-</div></div>
+      <div class="card orange"><div class="label">Engellenen IP</div><div class="value" id="statBlocked">-</div></div>
+    </section>
+
+    <!-- ORTA BÖLÜM: MANUEL FORM + İSTATİSTİKLER -->
+    <section class="grid-2">
+      <!-- Sol: Manuel Paket Testi -->
+      <div class="panel">
+        <h2>
+          <span>Manuel Ağ Akışı Analizi (POST /predict)</span>
+          <span>
+            <button class="secondary" style="padding:4px 8px;font-size:11px;" onclick="fillSample('normal')">Normal Doldur</button>
+            <button class="secondary" style="padding:4px 8px;font-size:11px;" onclick="fillSample('ddos')">DDoS Doldur</button>
+          </span>
+        </h2>
+        <form id="predictForm" onsubmit="submitManualPredict(event)">
+          <div class="form-grid">
+            <div class="field"><label>Source IP</label><input id="source_ip" value="185.220.101.45" required /></div>
+            <div class="field"><label>Destination Port</label><input id="destination_port" type="number" value="80" required /></div>
+            <div class="field"><label>Flow Duration (µs)</label><input id="flow_duration" type="number" value="150000" required /></div>
+            <div class="field"><label>Total Fwd Packets</label><input id="total_fwd_packets" type="number" value="10" required /></div>
+            <div class="field"><label>Total Bwd Packets</label><input id="total_bwd_packets" type="number" value="8" required /></div>
+            <div class="field"><label>Fwd Packet Length Mean</label><input id="fwd_packet_length_mean" type="number" step="any" value="120" required /></div>
+            <div class="field"><label>Bwd Packet Length Mean</label><input id="bwd_packet_length_mean" type="number" step="any" value="450" required /></div>
+            <div class="field"><label>Flow Bytes/s</label><input id="flow_bytes_per_sec" type="number" step="any" value="15000" required /></div>
+            <div class="field"><label>Flow Packets/s</label><input id="flow_packets_per_sec" type="number" step="any" value="120" required /></div>
+            <div class="field"><label>SYN Flag Count</label><input id="syn_flag_count" type="number" value="1" required /></div>
+            <div class="field"><label>ACK Flag Count</label><input id="ack_flag_count" type="number" value="10" required /></div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">Analiz Et ve DB'ye Yaz</button>
+          </div>
+          <div id="predictResult" class="predict-result"></div>
+        </form>
+      </div>
+
+      <!-- Sağ: Saldırı Dağılımı + Model Performansı -->
+      <div>
+        <div class="panel">
+          <h2>Saldırı Sınıfı Dağılımı (Canlı Loglar)</h2>
+          <div id="breakdownContainer" style="color:var(--muted);font-size:13px;">Henüz veri yok.</div>
+        </div>
+        <div class="panel">
+          <h2>Model Performans Karşılaştırması (PostgreSQL model_metrics)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th></tr>
+              </thead>
+              <tbody id="modelsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CANLI ALARM TABLOSU -->
+    <section class="panel">
+      <h2>Canlı Analiz & Alarm Kayıtları (Son 50 Kayıt — GET /logs)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Zaman</th><th>Kaynak IP</th><th>Port</th>
+              <th>Paket/sn</th><th>Tahmin</th><th>Severity</th><th>Güven</th><th>Aksiyon</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- KARA LİSTE TABLOSU -->
+    <section class="panel">
+      <h2>Kara Liste — Engellenen IP Adresleri (GET /blocked-ips)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Blok ID</th><th>IP Adresi</th><th>Sebep</th><th>İlgili Tahmin ID</th><th>Tarih</th></tr>
+          </thead>
+          <tbody id="blockedBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // FastAPI sunucusunun adresi (Docker'da ve lokalde localhost:8000)
+    const API_BASE = "http://localhost:8000";
+
+    // 1. Sistem sağlık durumunu kontrol et (GET /health)
+    async function loadHealth() {
+      const dot = document.getElementById("statusDot");
+      const text = document.getElementById("statusText");
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          dot.classList.add("ok");
+          text.textContent = "API & PostgreSQL & ML Aktif";
+        } else {
+          dot.classList.remove("ok");
+          text.textContent = "Kısmi Arıza (Degraded)";
+        }
+      } catch {
+        dot.classList.remove("ok");
+        text.textContent = "API Bağlantısı Yok";
+      }
+    }
+
+    // 2. Özet kartları, dağılım çubukları ve model metriklerini çek (GET /metrics)
+    async function loadMetrics() {
+      const res = await fetch(`${API_BASE}/metrics`);
+      const data = await res.json();
+      const s = data.summary;
+
+      document.getElementById("statFlows").textContent = s.total_flows_in_db.toLocaleString("tr-TR");
+      document.getElementById("statPreds").textContent = s.total_predictions.toLocaleString("tr-TR");
+      document.getElementById("statAttacks").textContent = s.total_attacks_detected.toLocaleString("tr-TR");
+      document.getElementById("statBlocked").textContent = s.total_blocked_ips.toLocaleString("tr-TR");
+
+      // Saldırı dağılımı yatay çubukları
+      const breakdownDiv = document.getElementById("breakdownContainer");
+      const entries = Object.entries(s.attack_breakdown || {}).sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) {
+        breakdownDiv.textContent = "Henüz analiz kaydı yok. '+10 Trafik Simüle Et' butonuna bas.";
+      } else {
+        const total = s.total_predictions || 1;
+        breakdownDiv.innerHTML = entries.map(([name, count]) => {
+          const pct = ((count / total) * 100).toFixed(1);
+          const color = name === "BENIGN" ? "#22c55e" : "#ef4444";
+          return `
+            <div class="bar-row">
+              <div class="bar-head"><span>${name}</span><span>${count} (${pct}%)</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
+            </div>`;
+        }).join("");
+      }
+
+      // Model kıyaslama tablosu
+      document.getElementById("modelsBody").innerHTML = (data.models || []).map(m => `
+        <tr>
+          <td><strong>${m.model_name}</strong></td>
+          <td>${(m.accuracy * 100).toFixed(2)}%</td>
+          <td>${(m.precision_score * 100).toFixed(2)}%</td>
+          <td>${(m.recall_score * 100).toFixed(2)}%</td>
+          <td><strong>${(m.f1_score * 100).toFixed(2)}%</strong></td>
+        </tr>`).join("");
+    }
+
+    // 3. Canlı alarm tablosunu çek (GET /logs)
+    async function loadLogs() {
+      const res = await fetch(`${API_BASE}/logs?limit=50`);
+      const logs = await res.json();
+      document.getElementById("logsBody").innerHTML = logs.map(l => {
+        const isAttack = l.predicted_attack !== "BENIGN";
+        const timeStr = new Date(l.analyzed_at).toLocaleTimeString("tr-TR");
+        const btnHtml = l.is_blocked
+          ? `<button class="danger" disabled>Engellendi</button>`
+          : isAttack
+            ? `<button class="danger" onclick="blockIP('${l.source_ip}', '${l.predicted_attack}', ${l.prediction_id})">IP Engelle</button>`
+            : `<span style="color:var(--muted);font-size:12px;">Temiz</span>`;
+        return `
+          <tr class="${isAttack ? 'attack-row' : ''}">
+            <td>#${l.prediction_id}</td>
+            <td>${timeStr}</td>
+            <td><code>${l.source_ip}</code></td>
+            <td>${l.destination_port}</td>
+            <td>${l.flow_packets_per_sec}</td>
+            <td><strong>${l.predicted_attack}</strong></td>
+            <td><span class="badge sev-${l.severity}">${l.severity}</span></td>
+            <td>${(l.confidence_score * 100).toFixed(1)}%</td>
+            <td>${btnHtml}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    // 4. Kara listeyi çek (GET /blocked-ips)
+    async function loadBlocked() {
+      const res = await fetch(`${API_BASE}/blocked-ips`);
+      const rows = await res.json();
+      document.getElementById("blockedBody").innerHTML = rows.length === 0
+        ? `<tr><td colspan="5" style="color:var(--muted);">Henüz engellenen IP yok.</td></tr>`
+        : rows.map(b => `
+          <tr>
+            <td>#${b.blocked_id}</td>
+            <td><code>${b.ip_address}</code></td>
+            <td>${b.reason}</td>
+            <td>${b.prediction_id ? '#' + b.prediction_id : '-'}</td>
+            <td>${new Date(b.blocked_at).toLocaleString("tr-TR")}</td>
+          </tr>`).join("");
+    }
+
+    // 5. +10 Trafik Simülasyonu tetikle (POST /simulate)
+    async function simulateTraffic(count) {
+      await fetch(`${API_BASE}/simulate?count=${count}`, { method: "POST" });
+      await refreshAll();
+    }
+
+    // 6. IP Engelleme aksiyonu (POST /block-ip)
+    async function blockIP(ip, attackName, predId) {
+      await fetch(`${API_BASE}/block-ip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ip_address: ip,
+          reason: `${attackName} saldirisi tespit edildi`,
+          prediction_id: predId
+        })
+      });
+      await refreshAll();
+    }
+
+    // 7. Manuel form hazır şablon doldurma
+    function fillSample(type) {
+      const vals = type === "ddos"
+        ? { source_ip: "45.155.205.88", destination_port: 80, flow_duration: 120000, total_fwd_packets: 800, total_bwd_packets: 0, fwd_packet_length_mean: 6, bwd_packet_length_mean: 0, flow_bytes_per_sec: 400000, flow_packets_per_sec: 6500, syn_flag_count: 1, ack_flag_count: 0 }
+        : { source_ip: "192.168.1.24", destination_port: 443, flow_duration: 2400000, total_fwd_packets: 12, total_bwd_packets: 14, fwd_packet_length_mean: 210, bwd_packet_length_mean: 980, flow_bytes_per_sec: 6800, flow_packets_per_sec: 11, syn_flag_count: 1, ack_flag_count: 12 };
+      Object.entries(vals).forEach(([id, v]) => document.getElementById(id).value = v);
+    }
+
+    // 8. Manuel form gönderimi (POST /predict)
+    async function submitManualPredict(e) {
+      e.preventDefault();
+      const payload = {
+        source_ip: document.getElementById("source_ip").value,
+        destination_port: Number(document.getElementById("destination_port").value),
+        flow_duration: Number(document.getElementById("flow_duration").value),
+        total_fwd_packets: Number(document.getElementById("total_fwd_packets").value),
+        total_bwd_packets: Number(document.getElementById("total_bwd_packets").value),
+        fwd_packet_length_mean: Number(document.getElementById("fwd_packet_length_mean").value),
+        bwd_packet_length_mean: Number(document.getElementById("bwd_packet_length_mean").value),
+        flow_bytes_per_sec: Number(document.getElementById("flow_bytes_per_sec").value),
+        flow_packets_per_sec: Number(document.getElementById("flow_packets_per_sec").value),
+        syn_flag_count: Number(document.getElementById("syn_flag_count").value),
+        ack_flag_count: Number(document.getElementById("ack_flag_count").value),
+      };
+      const res = await fetch(`${API_BASE}/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const box = document.getElementById("predictResult");
+      box.style.display = "block";
+      box.innerHTML = `Sonuç: <strong>${data.predicted_attack}</strong> (<span class="badge sev-${data.severity}">${data.severity}</span>) — Güven: <strong>${(data.confidence_score * 100).toFixed(1)}%</strong> (flow_id #${data.flow_id})`;
+      await refreshAll();
+    }
+
+    async function refreshAll() {
+      await loadHealth();
+      await Promise.all([loadMetrics(), loadLogs(), loadBlocked()]).catch(() => {});
+    }
+
+    refreshAll();
+    setInterval(() => {
+      if (document.getElementById("autoRefresh").checked) refreshAll();
+    }, 3000);
+  </script>
+</body>
+</html>
