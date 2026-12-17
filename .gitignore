@@ -187,3 +187,4 @@ data/
 .env
 .DS_Store
 !data_sample/sample_flows.csv
+docs/kavram_rehberi_*.pdf
